@@ -108,6 +108,22 @@ my_addon_label_set_text(js_env_t *env, js_callback_info_t *info) {
 }
 ```
 
+### Giving boxed instances to JavaScript
+
+A boxed type, such as `GdkContentFormats`, is not a `GObject`, so the registry needs its type to copy and free it. Give a boxed instance a tag with `bare_gobject_tag_boxed()`, and read it back with `bare_gobject_read_boxed()`, which also checks its type:
+
+```c
+uint32_t tag = bare_gobject_tag_boxed(registry, GDK_TYPE_CONTENT_FORMATS, formats);
+
+gpointer formats;
+err = bare_gobject_read_boxed(env, registry, argv[0], "formats", GDK_TYPE_CONTENT_FORMATS, &formats);
+if (err < 0) return NULL;
+```
+
+The registry takes its own copy with `g_boxed_copy()`. For a type that counts references, that is the same instance, so it keeps one tag. For any other type, each call makes a new copy with a tag of its own. `bare_gobject_read_tag()` and `bare_gobject_read_type()` only read `GObject` instances, and throw a `TypeError` for a boxed one.
+
+A boxed instance is wrapped, claimed and passed to other addons as a `GObject` instance is. An addon that adopts it gets its own copy.
+
 ### Wrapping GObject instances in JavaScript
 
 On the JavaScript side, wrap each tag in an object and claim it. Claiming tells the registry which object wraps the tag, and returns a token that keeps the object alive until the wrapper is garbage collected.
